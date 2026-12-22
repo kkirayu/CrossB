@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BigData Native Control Panel</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --sidebar: #0f172a;
+      --card: #111c33;
+      --card-2: #162340;
+      --border: #233252;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-hover: #0ea5e9;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 255px 1fr;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      gap: 16px;
+      height: 100vh;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 6px;
+    }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      display: grid; place-items: center; font-weight: 800; color: #0b1120;
+    }
+    .brand h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand span { font-size: 11px; color: var(--muted); display: block; }
+
+    .status-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .status-row { display: flex; align-items: center; justify-content: space-between; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .dot.ok { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .dot.warn { background: var(--warn); }
+    .dot.off { background: #64748b; }
+
+    .nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
+      color: var(--muted); padding: 10px 12px; border-radius: 9px;
+      cursor: pointer; font-size: 13.5px; font-weight: 500;
+      display: flex; align-items: center; justify-content: space-between;
+      transition: 0.15s;
+    }
+    .nav-btn:hover { background: rgba(56, 189, 248, 0.08); color: var(--text); }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .nav-badge {
+      font-size: 11px; padding: 1px 7px; border-radius: 99px;
+      background: var(--card-2); color: var(--muted);
+    }
+    .nav-badge.alert { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .ip-chip {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-size: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer;
+    }
+    .ip-chip code { font-family: var(--mono); color: var(--primary); }
+
+    /* Main Content */
+    .main {
+      height: 100vh;
+      overflow-y: auto;
+      padding: 24px 28px;
+    }
+    .view { display: none; flex-direction: column; gap: 18px; max-width: 1200px; }
+    .view.active { display: flex; }
+
+    .page-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .page-header h2 { font-size: 20px; font-weight: 700; }
+    .page-header p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    /* Cards & Grids */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .card-title {
+      font-size: 14px; font-weight: 600; margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+
+    /* Controls & Inputs */
+    .role-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .role-btn {
+      padding: 10px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--muted); cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    .role-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select {
+      width: 100%; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: 13px; outline: none;
+    }
+    .field input:focus, .field select:focus { border-color: var(--primary); }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      padding: 9px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card-2); color: var(--text); cursor: pointer;
+      font-size: 13px; font-weight: 600; transition: 0.15s; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { filter: brightness(1.12); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #082f49; border-color: transparent; }
+    .btn-success { background: var(--success); color: #052e16; border-color: transparent; }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    /* Pills & Progress */
+    .pill {
+      display: inline-flex; align-items: center; padding: 2px 9px;
+      border-radius: 99px; font-size: 11px; font-weight: 700;
+    }
+    .pill.ok { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .pill.warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .pill.danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .pill.info { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+    .pill.muted { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+
+    .bar-wrap { margin-top: 8px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .bar { height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--primary); transition: width 0.3s; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.4px; }
+    td code { font-family: var(--mono); color: #cbd5e1; }
+
+    /* Logs */
+    .log-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .log-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .log-tab {
+      padding: 6px 11px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--muted); font-size: 12px; cursor: pointer;
+    }
+    .log-tab.active { background: rgba(56, 189, 248, 0.16); color: var(--primary); border-color: var(--primary); }
+    .log-box {
+      background: #060a14; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; font-family: var(--mono); font-size: 12px; line-height: 1.55;
+      height: calc(100vh - 210px); min-height: 360px; overflow-y: auto;
+    }
+    .log-line { display: flex; gap: 8px; padding: 1px 0; }
+    .log-ts { color: #64748b; flex-shrink: 0; }
+    .log-svc { color: #38bdf8; min-width: 96px; flex-shrink: 0; }
+    .log-msg { white-space: pre-wrap; word-break: break-word; }
+    .lvl-ERROR .log-msg { color: #fca5a5; }
+    .lvl-WARN .log-msg { color: #fcd34d; }
+    .lvl-SUCCESS .log-msg { color: #86efac; }
+    .lvl-INFO .log-msg { color: #e2e8f0; }
+    .lvl-LOG .log-msg { color: #94a3b8; }
+
+    /* Code blocks */
+    pre.code-block {
+      background: #060a14; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-family: var(--mono); font-size: 12px; color: #cbd5e1;
+      overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed; right: 22px; bottom: 22px; z-index: 999;
+      background: #1e293b; border: 1px solid var(--primary); color: var(--text);
+      padding: 10px 16px; border-radius: 9px; font-size: 13px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      opacity: 0; transform: translateY(10px); pointer-events: none; transition: 0.2s;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 820px) {
+      body { grid-template-columns: 1fr; height: auto; overflow: auto; }
+      .sidebar { height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .main { height: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">BD</div>
+      <div>
+        <h1>BigData Native</h1>
+        <span>Spark · Jupyter · Kafka</span>
+      </div>
+    </div>
+
+    <div class="status-box">
+      <div class="status-row">
+        <span style="color:var(--muted)">Cluster</span>
+        <span id="sb-cluster"><span class="dot off"></span>STOPPED</span>
+      </div>
+      <div class="status-row">
+        <span style="color:var(--muted)">Runtime</span>
+        <span id="sb-runtime"><span class="dot warn"></span>Checking...</span>
+      </div>
+      <div class="status-row">
+        <span style="color:var(--muted)">Workers</span>
+        <strong id="sb-workers">0 ALIVE</strong>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-btn active" data-view="overview" onclick="switchView('overview')">
+        <span>Overview &amp; Control</span>
+      </button>
+      <button class="nav-btn" data-view="services" onclick="switchView('services')">
+        <span>Services &amp; Snippets</span>
+      </button>
+      <button class="nav-btn" data-view="ports" onclick="switchView('ports')">
+        <span>Ports &amp; Network</span>
+        <span id="badge-ports" class="nav-badge">0</span>
+      </button>
+      <button class="nav-btn" data-view="logs" onclick="switchView('logs')">
+        <span>System Logs</span>
+      </button>
+      <button class="nav-btn" data-view="setup" onclick="switchView('setup')">
+        <span>Setup &amp; Firewall</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="ip-chip" title="Klik untuk salin IP LAN" onclick="copyText(currentLocalIp, 'IP LAN disalin!')">
+        <span style="color:var(--muted)">IP LAN</span>
+        <code id="sb-ip">127.0.0.1</code>
+      </div>
+      <button class="btn btn-danger" style="justify-content:center" onclick="shutdownApp()">Shutdown App</button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- 1. OVERVIEW -->
+    <section id="view-overview" class="view active">
+      <div class="page-header">
+        <div>
+          <h2>Cluster Overview</h2>
+          <p>Atur peran perangkat dan nyalakan stack Spark, JupyterLab, serta Kafka KRaft tanpa Docker.</p>
+        </div>
+        <div class="btn-row">
+          <button id="btn-start" class="btn btn-success" onclick="startCluster()">▶ Start Cluster</button>
+          <button id="btn-stop" class="btn btn-danger" onclick="stopCluster()">■ Stop Cluster</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>Konfigurasi Node</span><span id="ov-role-pill" class="pill info">Standalone</span></div>
+          <div class="role-tabs">
+            <button class="role-btn active" data-role="Standalone" onclick="selectRole('Standalone')">Standalone</button>
+            <button class="role-btn" data-role="Master" onclick="selectRole('Master')">Master</button>
+            <button class="role-btn" data-role="Worker" onclick="selectRole('Worker')">Worker</button>
+          </div>
+          <div class="form-grid">
+            <div class="field" id="wrap-local-ip">
+              <label>IP LAN Perangkat Ini</label>
+              <select id="in-local-ip"></select>
+            </div>
+            <div class="field" id="wrap-master-ip" style="display:none">
+              <label>IP Master Tujuan</label>
+              <input id="in-master-ip" placeholder="Contoh: 192.168.1.10" />
+            </div>
+            <div class="field">
+              <label>Worker Cores</label>
+              <input id="in-cores" value="2" />
+            </div>
+            <div class="field">
+              <label>Worker Memory</label>
+              <input id="in-memory" value="2G" />
+            </div>
+            <div class="field" id="wrap-token">
+              <label>Jupyter Token</label>
+              <input id="in-token" value="bigdata123" />
+            </div>
+          </div>
+          <label id="wrap-local-worker" style="display:none; margin-top:12px; font-size:12.5px; color:var(--muted); align-items:center; gap:8px;">
+            <input type="checkbox" id="in-run-local-worker" checked /> Jalankan Spark Worker lokal juga di Master
+          </label>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Resource Perangkat</span><span id="sys-host" class="pill muted">-</span></div>
+          <div class="bar-wrap">
+            <div class="bar-label"><span>CPU Usage</span><strong id="m-cpu">0%</strong></div>
+            <div class="bar"><div id="bar-cpu" class="bar-fill" style="width:0%"></div></div>
+          </div>
+          <div class="bar-wrap" style="margin-top:14px">
+            <div class="bar-label"><span>RAM Usage</span><strong id="m-ram">0 / 0 GB</strong></div>
+            <div class="bar"><div id="bar-ram" class="bar-fill" style="width:0%"></div></div>
+          </div>
+          <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; font-size:12.5px;">
+            <span class="pill info" id="sum-cores">Cluster Cores: 0</span>
+            <span class="pill info" id="sum-mem">Cluster RAM: 0 MB</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Connected Spark Workers</span>
+          <button class="btn btn-sm" onclick="openUrl(latestStatus?.urls?.spark_ui)">Buka Spark UI (:8080)</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Worker ID</th><th>Host : Port</th><th>Cores</th><th>Memory</th><th>State</th><th>Web UI</th></tr>
+            </thead>
+            <tbody id="workers-tbody">
+              <tr><td colspan="6" style="color:var(--muted)">Belum ada worker terhubung.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. SERVICES & SNIPPETS -->
+    <section id="view-services" class="view">
+      <div class="page-header">
+        <div>
+          <h2>Services &amp; Quick Access</h2>
+          <p>Web UI dibuka lewat browser, sedangkan RPC / Socket dipakai oleh kode PySpark dan client Kafka.</p>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <!-- Spark -->
+        <div class="card">
+          <div class="card-title">
+            <span>Apache Spark</span>
+            <span id="svc-spark-pill" class="pill muted">OFFLINE</span>
+          </div>
+          <p style="font-size:12px; color:var(--muted); margin-bottom:10px">
+            Web UI: <code id="u-spark-ui">-</code><br/>
+            Master RPC <span class="pill muted" style="font-size:10px">Bukan Browser</span>: <code id="u-spark-rpc">-</code>
+          </p>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" onclick="openUrl(latestStatus?.urls?.spark_ui)">Open Spark UI</button>
+            <button class="btn btn-sm" onclick="copyText(latestStatus?.urls?.spark_master_rpc, 'Spark Master URL disalin!')">Copy RPC URL</button>
+            <button class="btn btn-sm" onclick="restartService('spark_master')">↻ Master</button>
+            <button class="btn btn-sm" onclick="restartService('spark_worker')">↻ Worker</button>
+          </div>
+        </div>
+
+        <!-- Jupyter -->
+        <div class="card">
+          <div class="card-title">
+            <span>JupyterLab</span>
+            <span id="svc-jupyter-pill" class="pill muted">OFFLINE</span>
+          </div>
+          <p style="font-size:12px; color:var(--muted); margin-bottom:10px">
+            Notebook UI: <code id="u-jupyter">-</code>
+          </p>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" onclick="openUrl(latestStatus?.urls?.jupyter_url)">Open JupyterLab</button>
+            <button class="btn btn-sm" onclick="copyText(latestStatus?.urls?.jupyter_url, 'Link JupyterLab disalin!')">Copy Link</button>
+            <button class="btn btn-sm" onclick="restartService('jupyter')">↻ Restart</button>
+          </div>
+        </div>
+
+        <!-- Kafka -->
+        <div class="card">
+          <div class="card-title">
+            <span>Apache Kafka (KRaft)</span>
+            <span id="svc-kafka-pill" class="pill muted">OFFLINE</span>
+          </div>
+          <p style="font-size:12px; color:var(--muted); margin-bottom:10px">
+            Bootstrap <span class="pill muted" style="font-size:10px">Socket Client</span>: <code id="u-kafka">-</code>
+          </p>
+          <div class="btn-row">
+            <button class="btn btn-sm" onclick="copyText(latestStatus?.urls?.kafka_bootstrap, 'Kafka Bootstrap disalin!')">Copy Bootstrap</button>
+            <button class="btn btn-sm" onclick="restartService('kafka')">↻ Restart</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>PySpark Connection Snippet (Siap Tempel di Notebook)</span>
+          <button class="btn btn-primary btn-sm" onclick="copyText(latestStatus?.pyspark_snippet || '', 'Snippet PySpark disalin!')">Copy Snippet</button>
+        </div>
+        <pre id="pyspark-snippet" class="code-block">-</pre>
+      </div>
+    </section>
+
+    <!-- 3. PORTS & NETWORK -->
+    <section id="view-ports" class="view">
+      <div class="page-header">
+        <div>
+          <h2>Ports &amp; Live Network</h2>
+          <p>Pantau port yang sedang aktif/bentrok, hentikan proses nyangkut (Kill PID), dan lihat koneksi antar node.</p>
+        </div>
+        <button class="btn btn-sm" onclick="refreshNetwork()">↻ Refresh Sekarang</button>
+      </div>
+
+      <!-- Master Connectivity Test -->
+      <div class="card">
+        <div class="card-title"><span>Diagnostik Koneksi ke Master (TCP &amp; Latency)</span></div>
+        <div class="btn-row" style="margin-bottom:12px">
+          <input id="test-master-ip" placeholder="Masukkan IP Master (mis. 127.0.0.1 atau 192.168.1.10)" style="flex:1; min-width:220px; padding:8px 11px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text);" />
+          <button class="btn btn-primary btn-sm" onclick="runMasterTest()">Test Port Master</button>
+        </div>
+        <div id="master-test-result" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;"></div>
+      </div>
+
+      <!-- Port Inspector -->
+      <div class="card">
+        <div class="card-title"><span>Port Inspector</span><span class="pill muted">Auto-refresh 3s</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Port</th><th>Layanan</th><th>Tipe</th><th>Bind</th><th>Status</th><th>PID / Proses</th><th>Aksi</th></tr>
+            </thead>
+            <tbody id="ports-tbody">
+              <tr><td colspan="7" style="color:var(--muted)">Memuat data port...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Live Connections -->
+      <div class="card">
+        <div class="card-title"><span>Live Connections (Komunikasi Antar Node &amp; Client)</span><span id="conn-count" class="pill info">0 aktif</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Layanan</th><th>Arah</th><th>Local Address</th><th>Remote Address</th><th>Status</th><th>PID / Proses</th></tr>
+            </thead>
+            <tbody id="conns-tbody">
+              <tr><td colspan="6" style="color:var(--muted)">Belum ada koneksi aktif di port cluster.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. SYSTEM LOGS -->
+    <section id="view-logs" class="view">
+      <div class="page-header">
+        <div>
+          <h2>System &amp; Service Logs</h2>
+          <p>Filter output real-time per layanan, cari error, atau ekspor ke file <code>.log</code>.</p>
+        </div>
+        <div class="btn-row">
+          <button id="btn-pause-log" class="btn btn-sm" onclick="togglePauseLog()">⏸ Pause Scroll</button>
+          <button class="btn btn-sm" onclick="exportLogs()">⬇ Export .log</button>
+          <button class="btn btn-danger btn-sm" onclick="clearLogs()">Clear</button>
+        </div>
+      </div>
+
+      <div class="log-toolbar">
+        <div class="log-tabs" id="log-tabs">
+          <button class="log-tab active" data-svc="all" onclick="setLogService('all')">All</button>
+          <button class="log-tab" data-svc="spark_master" onclick="setLogService('spark_master')">Spark Master</button>
+          <button class="log-tab" data-svc="spark_worker" onclick="setLogService('spark_worker')">Spark Worker</button>
+          <button class="log-tab" data-svc="kafka" onclick="setLogService('kafka')">Kafka</button>
+          <button class="log-tab" data-svc="jupyter" onclick="setLogService('jupyter')">JupyterLab</button>
+          <button class="log-tab" data-svc="network" onclick="setLogService('network')">Network</button>
+          <button class="log-tab" data-svc="system" onclick="setLogService('system')">System</button>
+        </div>
+        <input id="log-search" placeholder="Cari teks log..." oninput="refreshLogs()" style="margin-left:auto; min-width:200px; padding:7px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:12.5px;" />
+      </div>
+
+      <div id="log-box" class="log-box"></div>
+    </section>
+
+    <!-- 5. SETUP & FIREWALL -->
+    <section id="view-setup" class="view">
+      <div class="page-header">
+        <div>
+          <h2>Runtime Setup &amp; Firewall Helper</h2>
+          <p>Periksa komponen native (OpenJDK 17, Kafka 3.8, PySpark) serta buka port LAN lintas OS.</p>
+        </div>
+        <button class="btn btn-primary" onclick="runRuntimeSetup()">⬇ Setup / Verifikasi Runtime</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Status Komponen Native</span><span id="rt-badge" class="pill warn">-</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Komponen</th><th>Status</th><th>Path Terdeteksi</th></tr></thead>
+            <tbody id="rt-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Firewall Helper (Buka Port Mode Master / Worker)</span><span id="fw-os" class="pill info">-</span></div>
+        <p style="font-size:12.5px; color:var(--muted); margin-bottom:12px">
+          Port yang perlu dibuka pada mode Master/Worker di jaringan LAN: <code id="fw-ports">7077, 8080, 8081, 8888, 9092, 7001, 7002</code>
+        </p>
+
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div>
+            <div class="card-title" style="margin-bottom:6px">
+              <span>Fedora / Linux (firewalld)</span>
+              <button class="btn btn-sm" onclick="copyText(firewallInfo.fedora || '', 'Perintah Fedora disalin!')">Copy</button>
+            </div>
+            <pre id="fw-fedora" class="code-block"></pre>
+          </div>
+          <div>
+            <div class="card-title" style="margin-bottom:6px">
+              <span>Windows (PowerShell Administrator)</span>
+              <button class="btn btn-sm" onclick="copyText(firewallInfo.windows || '', 'Perintah Windows disalin!')">Copy</button>
+            </div>
+            <pre id="fw-windows" class="code-block"></pre>
+          </div>
+          <div>
+            <div class="card-title" style="margin-bottom:6px"><span>macOS</span></div>
+            <pre id="fw-macos" class="code-block"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast"></div>
+
+  <script>
+    let currentView = "overview";
+    let currentRole = "Standalone";
+    let currentLocalIp = "127.0.0.1";
+    let logService = "all";
+    let pauseLogScroll = false;
+    let configInitialized = false;
+    let latestStatus = null;
+    let firewallInfo = {};
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function copyText(text, msg = "Disalin ke clipboard!") {
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => showToast(msg));
+    }
+
+    function openUrl(url) {
+      if (!url) return;
+      window.open(url, "_blank");
+    }
+
+    function switchView(view) {
+      currentView = view;
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(`view-${view}`).classList.add("active");
+      document.querySelector(`.nav-btn[data-view="${view}"]`).classList.add("active");
+      if (view === "ports") refreshNetwork();
+      if (view === "logs") refreshLogs();
+    }
+
+    function selectRole(role) {
+      currentRole = role;
+      document.querySelectorAll(".role-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.role === role);
+      });
+      document.getElementById("ov-role-pill").textContent = role;
+      document.getElementById("wrap-master-ip").style.display = role === "Worker" ? "block" : "none";
+      document.getElementById("wrap-local-ip").style.display = role === "Standalone" ? "none" : "block";
+      document.getElementById("wrap-token").style.display = role === "Worker" ? "none" : "block";
+      document.getElementById("wrap-local-worker").style.display = role === "Master" ? "flex" : "none";
+      refreshStatus();
+    }
+
+    function collectConfig() {
+      return {
+        role: currentRole,
+        local_ip: document.getElementById("in-local-ip").value,
+        master_ip: document.getElementById("in-master-ip").value.trim(),
+        worker_cores: document.getElementById("in-cores").value.trim() || "2",
+        worker_memory: document.getElementById("in-memory").value.trim() || "2G",
+        jupyter_token: document.getElementById("in-token").value.trim() || "bigdata123",
+        run_local_worker: document.getElementById("in-run-local-worker").checked,
+      };
+    }
+
+    async function startCluster() {
+      const res = await fetch("/api/cluster/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(collectConfig()),
+      });
+      const data = await res.json();
+      showToast(data.message || "Memproses...");
+      refreshStatus();
+    }
+
+    async function stopCluster() {
+      const res = await fetch("/api/cluster/stop", { method: "POST" });
+      const data = await res.json();
+      showToast(data.message || "Cluster dihentikan.");
+      refreshStatus();
+    }
+
+    async function restartService(service) {
+      showToast(`Merestart ${service}...`);
+      const res = await fetch("/api/service/restart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ service }),
+      });
+      const data = await res.json();
+      showToast(data.message || "Selesai");
+      refreshStatus();
+    }
+
+    async function runRuntimeSetup() {
+      const res = await fetch("/api/runtime/setup", { method: "POST" });
+      const data = await res.json();
+      showToast(data.message || "Setup dimulai...");
+      switchView("logs");
+      setLogService("system");
+    }
+
+    async function killPid(pid) {
+      if (!confirm(`Yakin ingin menghentikan proses PID ${pid}?`)) return;
+      const res = await fetch("/api/network/kill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pid }),
+      });
+      const data = await res.json();
+      showToast(data.message);
+      refreshNetwork();
+    }
+
+    async function runMasterTest() {
+      const ip = document.getElementById("test-master-ip").value.trim() || latestStatus?.target_host || "127.0.0.1";
+      document.getElementById("test-master-ip").value = ip;
+      const box = document.getElementById("master-test-result");
+      box.innerHTML = `<div style="color:var(--muted); font-size:12.5px">Menguji port ke ${esc(ip)}...</div>`;
+      const res = await fetch("/api/network/test-master", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ master_ip: ip }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        box.innerHTML = `<div style="color:#fca5a5">${esc(data.message)}</div>`;
+        return;
+      }
+      box.innerHTML = data.results.map(r => `
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:9px; padding:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <strong>:${r.port} ${esc(r.name)}</strong>
+            <span class="pill ${r.ok ? 'ok' : 'danger'}">${r.ok ? r.latency_ms + ' ms' : 'GAGAL'}</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--muted)">${esc(r.hint)}</div>
+        </div>
+      `).join("");
+    }
+
+    function setLogService(svc) {
+      logService = svc;
+      document.querySelectorAll(".log-tab").forEach(t => t.classList.toggle("active", t.dataset.svc === svc));
+      refreshLogs();
+    }
+
+    function togglePauseLog() {
+      pauseLogScroll = !pauseLogScroll;
+      document.getElementById("btn-pause-log").textContent = pauseLogScroll ? "▶ Resume Scroll" : "⏸ Pause Scroll";
+    }
+
+    async function clearLogs() {
+      await fetch("/api/logs/clear", { method: "POST" });
+      refreshLogs();
+    }
+
+    function exportLogs() {
+      window.location.href = `/api/logs/export?service=${encodeURIComponent(logService)}`;
+    }
+
+    async function shutdownApp() {
+      if (!confirm("Hentikan semua layanan Spark/Kafka/Jupyter dan tutup Control Panel?")) return;
+      await fetch("/api/app/shutdown", { method: "POST" });
+      document.body.innerHTML = `<div style="padding:40px; font-family:sans-serif; color:#e2e8f0"><h2>BigData Control Panel telah ditutup dengan aman.</h2><p style="color:#94a3b8; margin-top:8px">Semua proses Spark, Kafka, dan JupyterLab telah dihentikan. Anda boleh menutup tab ini.</p></div>`;
+    }
+
+    async function refreshStatus() {
+      try {
+        const masterIp = document.getElementById("in-master-ip").value.trim();
+        const res = await fetch(`/api/status?role=${encodeURIComponent(currentRole)}&master_ip=${encodeURIComponent(masterIp)}`);
+        const st = await res.json();
+        latestStatus = st;
+        currentLocalIp = st.local_ip || "127.0.0.1";
+
+        // Inisialisasi form sekali dari config.json
+        if (!configInitialized) {
+          configInitialized = true;
+          const sel = document.getElementById("in-local-ip");
+          sel.innerHTML = (st.local_ips || ["127.0.0.1"]).map(ip => `<option value="${esc(ip)}">${esc(ip)}</option>`).join("");
+          sel.value = st.config.local_ip || st.local_ip;
+          document.getElementById("in-master-ip").value = st.config.master_ip || "";
+          document.getElementById("in-cores").value = st.config.worker_cores || "2";
+          document.getElementById("in-memory").value = st.config.worker_memory || "2G";
+          document.getElementById("in-token").value = st.config.jupyter_token || "bigdata123";
+          document.getElementById("in-run-local-worker").checked = st.config.run_local_worker !== false;
+          document.getElementById("test-master-ip").value = st.config.master_ip || "127.0.0.1";
+          selectRole(st.config.role || "Standalone");
+        }
+
+        // Sidebar status
+        const dotCls = st.state === "RUNNING" ? "ok" : (st.busy ? "warn" : "off");
+        document.getElementById("sb-cluster").innerHTML = `<span class="dot ${dotCls}"></span>${esc(st.state)}`;
+        document.getElementById("sb-runtime").innerHTML = `<span class="dot ${st.runtime.ready ? 'ok' : 'warn'}"></span>${st.runtime.ready ? 'Siap' : 'Perlu Setup'}`;
+        document.getElementById("sb-workers").textContent = `${st.cluster_summary.workers_count} ALIVE`;
+        document.getElementById("sb-ip").textContent = currentLocalIp;
+
+        // Metrics
+        const m = st.metrics;
+        document.getElementById("sys-host").textContent = `${m.hostname} (${m.os_name})`;
+        document.getElementById("m-cpu").textContent = `${m.cpu_percent}% (${m.cpu_cores} vCPU)`;
+        document.getElementById("bar-cpu").style.width = `${Math.min(100, m.cpu_percent)}%`;
+        document.getElementById("m-ram").textContent = `${m.ram_used_gb} / ${m.ram_total_gb} GB (${m.ram_percent}%)`;
+        document.getElementById("bar-ram").style.width = `${Math.min(100, m.ram_percent)}%`;
+        document.getElementById("sum-cores").textContent = `Cluster Cores: ${st.cluster_summary.total_cores}`;
+        document.getElementById("sum-mem").textContent = `Cluster RAM: ${st.cluster_summary.total_memory_mb} MB`;
+
+        // Workers table
+        const wt = document.getElementById("workers-tbody");
+        if (!st.cluster_summary.workers.length) {
+          wt.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">Belum ada worker terhubung.</td></tr>`;
+        } else {
+          wt.innerHTML = st.cluster_summary.workers.map(w => `
+            <tr>
+              <td><code>${esc(w.id)}</code></td>
+              <td><code>${esc(w.host)}:${esc(w.port)}</code></td>
+              <td>${w.cores_used} / ${w.cores}</td>
+              <td>${w.memory_used_mb} / ${w.memory_mb} MB</td>
+              <td><span class="pill ${w.state === 'ALIVE' ? 'ok' : 'danger'}">${esc(w.state)}</span></td>
+              <td>${w.webui ? `<button class="btn btn-sm" onclick="openUrl('${esc(w.webui)}')">Buka</button>` : '-'}</td>
+            </tr>
+          `).join("");
+        }
+
+        // Services tab
+        const setPill = (id, running) => {
+          const el = document.getElementById(id);
+          el.textContent = running ? "RUNNING" : "OFFLINE";
+          el.className = `pill ${running ? "ok" : "muted"}`;
+        };
+        setPill("svc-spark-pill", st.services.spark_master.running || st.services.spark_worker.running);
+        setPill("svc-jupyter-pill", st.services.jupyter.running);
+        setPill("svc-kafka-pill", st.services.kafka.running);
+
+        document.getElementById("u-spark-ui").textContent = st.urls.spark_ui;
+        document.getElementById("u-spark-rpc").textContent = st.urls.spark_master_rpc;
+        document.getElementById("u-jupyter").textContent = st.urls.jupyter_url;
+        document.getElementById("u-kafka").textContent = st.urls.kafka_bootstrap;
+        document.getElementById("pyspark-snippet").textContent = st.pyspark_snippet;
+
+        // Runtime table
+        const rt = st.runtime;
+        const rtBadge = document.getElementById("rt-badge");
+        rtBadge.textContent = rt.label;
+        rtBadge.className = `pill ${rt.ready ? "ok" : "warn"}`;
+        const rows = [
+          ["PySpark 3.5.3", rt.spark_home],
+          ["OpenJDK 17", rt.java_home],
+          ["Apache Kafka 3.8 (KRaft)", rt.kafka_home],
+        ];
+        if (m.os_name === "Windows") rows.push(["Hadoop Winutils", rt.hadoop_home]);
+        document.getElementById("rt-tbody").innerHTML = rows.map(([name, path]) => `
+          <tr>
+            <td><strong>${esc(name)}</strong></td>
+            <td><span class="pill ${path ? 'ok' : 'warn'}">${path ? 'TERPASANG' : 'BELUM ADA'}</span></td>
+            <td><code>${esc(path || '-')}</code></td>
+          </tr>
+        `).join("");
+      } catch (e) {}
+    }
+
+    async function refreshNetwork() {
+      try {
+        const res = await fetch("/api/network");
+        const data = await res.json();
+        firewallInfo = data.firewall || {};
+
+        // Badge sidebar (tampilkan merah jika ada CONFLICT)
+        const conflicts = data.ports.filter(p => p.status === "CONFLICT").length;
+        const listening = data.ports.filter(p => p.status === "LISTEN").length;
+        const badge = document.getElementById("badge-ports");
+        badge.textContent = conflicts ? `${conflicts} bentrok` : `${listening} aktif`;
+        badge.className = `nav-badge ${conflicts ? "alert" : ""}`;
+
+        // Port Inspector
+        document.getElementById("ports-tbody").innerHTML = data.ports.map(p => {
+          const pillCls = p.status === "LISTEN" ? "ok" : (p.status === "CONFLICT" ? "danger" : "muted");
+          const canOpen = p.status === "LISTEN" && p.type === "Web UI";
+          const canKill = p.pid && p.port !== 9000;
+          return `
+            <tr>
+              <td><code>:${p.port}</code></td>
+              <td><strong>${esc(p.name)}</strong><div style="font-size:11px; color:var(--muted)">${esc(p.desc)}</div></td>
+              <td><span class="pill ${p.type === 'Web UI' ? 'info' : 'muted'}">${esc(p.type)}</span></td>
+              <td><code>${esc(p.bind)}</code></td>
+              <td><span class="pill ${pillCls}">${esc(p.status)}</span></td>
+              <td><code>${p.pid ? p.pid + ' (' + esc(p.process) + ')' : '-'}</code></td>
+              <td>
+                <div class="btn-row">
+                  ${canOpen ? `<button class="btn btn-sm" onclick="openUrl('http://127.0.0.1:${p.port}')">Buka</button>` : ''}
+                  ${canKill ? `<button class="btn btn-danger btn-sm" onclick="killPid(${p.pid})">Kill PID</button>` : ''}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+
+        // Live Connections
+        document.getElementById("conn-count").textContent = `${data.connections.length} koneksi`;
+        const ct = document.getElementById("conns-tbody");
+        if (!data.connections.length) {
+          ct.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">Belum ada koneksi aktif di port cluster.</td></tr>`;
+        } else {
+          ct.innerHTML = data.connections.map(c => `
+            <tr>
+              <td><strong>${esc(c.service)}</strong> <code>(:${c.port})</code></td>
+              <td><span class="pill muted">${esc(c.direction)}</span></td>
+              <td><code>${esc(c.local)}</code></td>
+              <td><code>${esc(c.remote)}</code></td>
+              <td><span class="pill ${c.status === 'ESTABLISHED' ? 'ok' : 'warn'}">${esc(c.status)}</span></td>
+              <td><code>${c.pid ? c.pid + ' (' + esc(c.process) + ')' : '-'}</code></td>
+            </tr>
+          `).join("");
+        }
+
+        // Firewall section
+        document.getElementById("fw-os").textContent = `OS Terdeteksi: ${firewallInfo.current_os || '-'}`;
+        document.getElementById("fw-ports").textContent = firewallInfo.ports || "";
+        document.getElementById("fw-fedora").textContent = firewallInfo.fedora || "";
+        document.getElementById("fw-windows").textContent = firewallInfo.windows || "";
+        document.getElementById("fw-macos").textContent = firewallInfo.macos || "";
+      } catch (e) {}
+    }
+
+    async function refreshLogs() {
+      try {
+        const q = document.getElementById("log-search").value.trim();
+        const res = await fetch(`/api/logs?service=${encodeURIComponent(logService)}&q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        const box = document.getElementById("log-box");
+        box.innerHTML = data.logs.map(l => `
+          <div class="log-line lvl-${esc(l.level)}">
+            <span class="log-ts">${esc(l.ts)}</span>
+            <span class="log-svc">[${esc(l.service)}]</span>
+            <span class="log-msg">${esc(l.message)}</span>
+          </div>
+        `).join("");
+        if (!pauseLogScroll) box.scrollTop = box.scrollHeight;
+      } catch (e) {}
+    }
+
+    // Initial load & polling
+    refreshStatus();
+    refreshNetwork();
+    refreshLogs();
+    setInterval(refreshStatus, 2500);
+    setInterval(refreshNetwork, 3000);
+    setInterval(() => { if (currentView === "logs") refreshLogs(); }, 2000);
+  </script>
+</body>
+</html>
