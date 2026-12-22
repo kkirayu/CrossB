@@ -1,169 +1,240 @@
-# 🎥 Deteksi Hoaks Video YouTube Multimodal (Standalone & Big Data Ready)
+# ⚡ Big Data Native Stack (Spark, Kafka, JupyterLab & AI Assistant)
 
-Repositori ini berisi *pipeline* end-to-end berbasis Python dan JupyterLab untuk mengunduh, mengekstrak fitur multimodal (teks, audio, video, dan metadata) dari video YouTube, serta dilengkapi dengan **Asisten Chatbot AI** berbasis LLM untuk menganalisis hasil ekstraksi data secara interaktif.
-
----
-
-## ✨ Fitur Utama
-
-- **Akuisisi Data Otomatis (`yt-dlp`):** Mengunduh audio (`audio.m4a`), video (`video.mp4`), transkrip/subtitle (`sub.vtt`), dan metadata/komentar (`info.json`) dengan dukungan *cache* lokal.
-- **Ekstraksi Fitur Multimodal:**
-  - **Teks:** Leksikon konspirasi, ajakan, kepastian, sains, emosi negatif, skor *clickbait*, dan laju bicara (KPM).
-  - **Audio:** Rasio bicara, jeda per menit, dan *spectral centroid*.
-  - **Video:** Gerak rata-rata, rasio frame diam, deteksi wajah (Haar Cascade), dan rasio frame berteks.
-  - **Metadata:** Log views, rasio like, dan statistik engagement.
-- **Mode Eksekusi Fleksibel:**
-  - **Standalone (Pandas/Python murni):** Cepat, ringan, dan bebas konflik kompatibilitas PySpark di Python 3.12.
-  - **Distributed (PySpark - Opsional):** Mendukung eksekusi paralel pada klaster Spark lokal maupun lintas jaringan.
-- **Asisten Chatbot AI Terintegrasi (Sel 11 & 12):**
-  - Mendukung model **100% lokal & gratis** menggunakan **Ollama** (`deepseek-r1:1.5b` / `deepseek-r1:7b`).
-  - Mendukung **Cloud API** (OpenAI-compatible): **Groq**, **OpenRouter**, dan **DeepSeek**.
-  - Otomatis membaca konteks `df_fitur`, `df_mentah`, serta cuplikan transkrip untuk menjawab pertanyaan secara akurat berdasarkan data.
-- **Dukungan Lintas Jaringan (Tailscale):** Dapat dihubungkan antar laptop di jaringan Wi-Fi berbeda untuk akses JupyterLab, Spark Cluster, maupun server Ollama jarak jauh.
+Repositori ini menyediakan lingkungan **Big Data Native** yang ringan dan terintegrasi untuk menjalankan pemrosesan data terdistribusi, *streaming* pesan, analisis interaktif di **JupyterLab**, serta integrasi **Asisten AI (LLM)** secara lokal maupun melalui Cloud API. Seluruh komponen dapat dijalankan di satu laptop maupun dihubungkan antar laptop di jaringan Wi-Fi berbeda menggunakan **Tailscale**.
 
 ---
 
-## 📂 Struktur Keluaran Data (Medallion Architecture)
+## 📋 Daftar Isi
 
-Secara default, notebook akan menyimpan hasil pemrosesan ke dalam folder `output_yt/standalone/`:
-
-```text
-output_yt/
-└── standalone/
-    ├── bronze/                  # Cache unduhan mentah per video_id
-    │   └── <video_id>/
-    │       ├── audio.m4a
-    │       ├── video.mp4
-    │       ├── sub.vtt
-    │       └── info.json
-    ├── silver/                  # Data terstruktur & ringkasan akuisisi
-    │   ├── mentah.jsonl
-    │   └── ringkasan_akuisisi.csv
-    └── gold/                    # Fitur multimodal siap analisis & LLM
-        └── fitur_multimodal.csv
-```
+1. [Fitur & Komponen Utama](#-fitur--komponen-utama)
+2. [Persyaratan Sistem](#-persyaratan-sistem)
+3. [Instalasi dari Nol (Pemula)](#-instalasi-dari-nol-pemula)
+4. [Menjalankan Sistem & JupyterLab](#-menjalankan-sistem--jupyterlab)
+5. [Uji Koneksi Spark & Kafka](#-uji-koneksi-spark--kafka)
+6. [Integrasi Chatbot AI (Lokal / API)](#-integrasi-chatbot-ai-lokal--api)
+7. [Koneksi Antar Laptop Beda Wi-Fi (Tailscale)](#-koneksi-antar-laptop-beda-wi-fi-tailscale)
+8. [Troubleshooting (Solusi Error Umum)](#-troubleshooting-solusi-error-umum)
+9. [Praktik Terbaik & Keamanan](#-praktik-terbaik--keamanan)
 
 ---
 
-## 🛠️ Persyaratan Sistem & Instalasi
+## ✨ Fitur & Komponen Utama
 
-- **Python:** 3.10 – 3.12 *(direkomendasikan 3.11 jika ingin mengaktifkan PySpark versi lama)*
-- **FFmpeg:** Otomatis ditangani oleh `imageio-ffmpeg` / `static-ffmpeg`
-- **Virtual Environment:** Disarankan menggunakan `.venv`
+| Komponen | Port Default | Fungsi Utama |
+| :--- | :--- | :--- |
+| **Apache Spark (Master & Worker)** | `7077` (RPC), `8080` (Web UI) | Pemrosesan data paralel dan terdistribusi. |
+| **Apache Kafka** | `9092` | *Message broker* untuk aliran data *real-time* (*streaming*). |
+| **JupyterLab** | `8888` | Antarmuka interaktif untuk menulis dan menjalankan kode Python/PySpark. |
+| **Ollama (Opsional)** | `11434` | Server model AI/LLM lokal (gratis & privat tanpa API key). |
+| **Tailscale (Opsional)** | Virtual IP (`100.x.y.z`) | Jaringan privat terenkripsi untuk menghubungkan laptop di Wi-Fi berbeda. |
 
-### Opsi 1: Instalasi via `pip` (di dalam Sel 0 Notebook)
-Jalankan kode berikut di sel pertama notebook:
-```python
-%pip install -q pyarrow pandas numpy pillow matplotlib seaborn "opencv-python-headless<5" yt-dlp imageio-ffmpeg static-ffmpeg ipython
-```
-*(Catatan: `opencv-python-headless` dibatasi `<5` agar kompatibilitas detektor wajah Haar Cascade tetap terjaga.)*
+---
 
-### Opsi 2: Instalasi via `uv` (Terminal)
-Jika `.venv` dibuat menggunakan `uv` atau tidak memiliki modul `pip`:
+## 💻 Persyaratan Sistem
+
+Sebelum mulai, pastikan laptop atau PC kamu memenuhi kebutuhan minimum berikut:
+
+* **Sistem Operasi:** Linux (Ubuntu/Debian sangat direkomendasikan) atau WSL2 di Windows.
+* **RAM:** Minimal **8 GB** (disarankan **16 GB+** jika menjalankan Spark + Kafka + Ollama bersamaan).
+* **Penyimpanan:** Minimal **10 GB** ruang kosong.
+* **Python:** Versi **3.10 – 3.12** *(catatan: Python **3.11** paling direkomendasikan untuk kompatibilitas terbaik dengan PySpark).*
+* **Java (JDK):** OpenJDK **17** atau **21** (wajib untuk Apache Spark & Kafka).
+
+---
+
+## 🛠️ Instalasi dari Nol (Pemula)
+
+Ikuti langkah ini secara berurutan di **Terminal**.
+
+### 1. Clone Repositori
 ```bash
-uv pip install pyarrow pandas numpy pillow matplotlib seaborn "opencv-python-headless<5" yt-dlp imageio-ffmpeg static-ffmpeg ipython
+git clone https://github.com/<username-kamu>/<nama-repo>.git
+cd <nama-repo>
 ```
 
+### 2. Siapkan Virtual Environment (`.venv`)
+Pilih salah satu cara di bawah ini:
+
+**Opsi A — Menggunakan `python3` standar:**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+**Opsi B — Menggunakan `uv` (lebih cepat):**
+```bash
+uv venv .venv
+source .venv/bin/activate
+```
+
+### 3. Instalasi Paket Python Utama
+Jika memakai `pip`:
+```bash
+pip install jupyterlab pyarrow pandas numpy pillow matplotlib seaborn setuptools
+```
+Jika `.venv` dibuat dengan `uv` (atau muncul error `No module named pip`):
+```bash
+uv pip install jupyterlab pyarrow pandas numpy pillow matplotlib seaborn setuptools
+```
+
+*(Opsional: jika ingin menambahkan `pip` ke dalam `.venv` buatan `uv`, jalankan `uv pip install pip` atau `python -m ensurepip --upgrade`.)*
+
+### 4. Instalasi PySpark & Kafka Client (Opsional untuk Mode Klaster)
+```bash
+pip install pyspark confluent-kafka
+# atau dengan uv:
+uv pip install pyspark confluent-kafka
+```
+
+> **Catatan Penting Python 3.12:** Modul `distutils` telah dihapus di Python 3.12. Pastikan paket `setuptools` sudah terpasang (seperti pada Langkah 3), atau gunakan Python 3.11 jika menemui kendala saat memanggil fungsi Pandas UDF (`mapInPandas`).
+
 ---
 
-## 🚀 Cara Menjalankan Pipeline
+## 🚀 Menjalankan Sistem & JupyterLab
 
-1. Buka file `Deteksi_Hoaks_YouTube_Standalone.ipynb` di **JupyterLab**.
-2. Pastikan kernel yang dipilih adalah **`Python 3 (ipykernel)`** (bukan kernel milik notebook lain).
-3. Sesuaikan konfigurasi di **Sel 1**:
-   ```python
-   NAMA_PROYEK       = "standalone"
-   SUMBER_DAFTAR     = "contoh"   # "contoh" atau "csv"
-   PAKSA_UNDUH_ULANG = False      # False = gunakan cache bronze jika sudah ada
-   PAKAI_SPARK       = "tidak"    # Direkomendasikan "tidak" pada Python 3.12
+1. **Aktifkan `.venv`** (jika belum aktif):
+   ```bash
+   source .venv/bin/activate
    ```
-4. Jalankan sel secara berurutan dari **Sel 1 hingga Sel 10** untuk mengunduh media, mengekstrak fitur, dan menyimpan berkas ke folder `silver/` dan `gold/`.
+2. **Jalankan layanan Big Data** (Spark Master/Worker dan Kafka) melalui launcher/script proyekmu.
+3. **Jalankan JupyterLab:**
+   ```bash
+   jupyter lab --ip=127.0.0.1 --port=8888
+   ```
+   *(Jika ingin diakses dari laptop lain, ubah `--ip=127.0.0.1` menjadi `--ip=0.0.0.0`.)*
+4. Buka URL yang muncul di terminal (biasanya `http://127.0.0.1:8888/lab?token=...`).
+5. Saat membuka notebook dan diminta memilih kernel, **selalu pilih `Python 3 (ipykernel)`**. Jangan menghubungkan dua notebook berbeda ke satu kernel aktif yang sama agar tidak terjadi bentrok resource.
 
 ---
 
-## 🤖 Panduan Asisten Chatbot AI (Sel 11 & Sel 12)
+## 🧪 Uji Koneksi Spark & Kafka
 
-Notebook ini dilengkapi sel chatbot tanpa perlu menginstal SDK tambahan (menggunakan `urllib.request` bawaan Python).
+Buat sel baru di notebook untuk memastikan JupyterLab sudah terhubung ke Spark Master dan Kafka:
 
-### 1. Pilihan Provider Backend
+```python
+import os
+from pyspark.sql import SparkSession
+
+master_url = os.environ.get("SPARK_MASTER", "spark://127.0.0.1:7077")
+driver_host = os.environ.get("SPARK_DRIVER_HOST", "127.0.0.1")
+kafka_bootstrap = os.environ.get("KAFKA_BOOTSTRAP_SERVERS", "127.0.0.1:9092")
+
+spark = (
+    SparkSession.builder
+    .appName("NativeClusterTest")
+    .master(master_url)
+    .config("spark.driver.host", driver_host)
+    .config("spark.driver.bindAddress", "0.0.0.0")
+    .config("spark.driver.port", "7001")
+    .getOrCreate()
+)
+
+print("Terhubung ke Spark Master :", master_url)
+print("Kafka Bootstrap Servers   :", kafka_bootstrap)
+print("Total Parallelism (Cores) :", spark.sparkContext.defaultParallelism)
+
+total = spark.sparkContext.parallelize(range(1, 10001)).sum()
+print("Hasil Penjumlahan 1..10000:", total)
+
+# Wajib dipanggil jika sudah selesai agar core worker dilepas kembali
+spark.stop()
+```
+
+Jika muncul hasil `50005000`, berarti klaster Spark sudah berjalan normal.
+
+---
+
+## 🤖 Integrasi Chatbot AI (Lokal / API)
+
+Sistem ini mendukung asisten analitik AI langsung di dalam notebook menggunakan API yang kompatibel dengan format OpenAI (tanpa perlu instalasi SDK tambahan, cukup `urllib.request` bawaan Python).
 
 | `PROVIDER` | Lokasi & Biaya | Model Bawaan | Keterangan |
-|---|---|---|---|
-| `"ollama"` | **Lokal & Gratis** | `deepseek-r1:1.5b` | Privasi penuh, tidak perlu API key. |
+| :--- | :--- | :--- | :--- |
+| `"ollama"` | **Lokal & Gratis** | `deepseek-r1:1.5b` / `deepseek-r1:7b` | Data 100% di laptop, tanpa API key. |
 | `"groq"` | Cloud (Tier Gratis) | `llama-3.3-70b-versatile` | Sangat cepat; daftar di `console.groq.com`. |
-| `"openrouter"` | Cloud (Model `:free`) | `openrouter/free` | Mendukung berbagai model gratis di `openrouter.ai`. |
-| `"deepseek"` | Cloud (Berbayar/Top-up) | `deepseek-chat` | Menggunakan API resmi DeepSeek. |
+| `"openrouter"` | Cloud (Model `:free`) | `openrouter/free` | Akses berbagai model gratis di `openrouter.ai`. |
+| `"deepseek"` | Cloud (Berbayar) | `deepseek-chat` | Memerlukan saldo/top-up API DeepSeek. |
 
-### 2. Persiapan Model Lokal (Jika memilih `ollama`)
+### Persiapan Model Lokal (Ollama)
 ```bash
-# 1. Install Ollama (Linux)
+# Install Ollama (Linux)
 curl -fsSL https://ollama.com/install.sh | sh
 
-# 2. Unduh model sesuai RAM
+# Unduh model sesuai kapasitas RAM
 ollama pull deepseek-r1:1.5b   # Ringan (RAM 8 GB)
-# atau
-ollama pull deepseek-r1:7b     # Lebih akurat (RAM 16 GB+)
+ollama pull deepseek-r1:7b     # Lebih pintar (RAM 16 GB+)
 ```
 
-### 3. Menggunakan API Eksternal (Groq / OpenRouter / DeepSeek)
-Pada **Sel 11**, ubah `PROVIDER` dan gunakan `getpass` agar API key tidak tersimpan sebagai teks polos di dalam notebook:
+### Menggunakan Cloud API dengan Aman
+Gunakan `getpass` di sel notebook agar API key tidak tersimpan sebagai teks polos di dalam file `.ipynb`:
 ```python
 import getpass
 
-PROVIDER = "groq"  # atau "openrouter" / "deepseek"
+PROVIDER = "groq"  # pilihan: "ollama" | "groq" | "openrouter" | "deepseek"
 API_KEY  = getpass.getpass("Tempel API key lalu tekan Enter: ").strip()
 MODEL    = ""      # kosongkan untuk model default
 ```
 
-### 4. Menjalankan Sesi Tanya-Jawab (Sel 12)
-- **Tanya satu per satu:**
-  ```python
-  tanya("Ringkas kondisi data saya: berapa video yang berhasil diproses dan fitur apa yang paling menonjol?")
-  ```
-- **Mode obrolan interaktif:**
-  ```python
-  mulai_chat()
-  ```
-  Ketik `reset` untuk menghapus riwayat percakapan, atau `exit` / `keluar` untuk mengakhiri sesi.
+---
+
+## 🌐 Koneksi Antar Laptop Beda Wi-Fi (Tailscale)
+
+Dengan **Tailscale**, dua laptop yang berada di Wi-Fi berbeda (bahkan beda ISP/kota) dapat terhubung secara terenkripsi menggunakan IP virtual `100.x.y.z` seolah berada di satu jaringan LAN yang sama.
+
+### 1. Instal & Login di Kedua Laptop
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+```
+Login menggunakan akun yang sama di kedua laptop (atau gunakan fitur **Share** di dashboard Tailscale jika berbeda akun). Cek status dengan:
+```bash
+tailscale status
+```
+
+### 2. Cek IP Virtual Host
+Di laptop utama (host), jalankan:
+```bash
+tailscale ip -4
+```
+Catat IP `100.x.y.z` yang muncul.
+
+### 3. Izinkan Trafik Firewall (Linux `ufw`)
+```bash
+sudo ufw allow in on tailscale0
+sudo ufw status
+```
+
+### 4. Ubah Alamat Bind Layanan ke `0.0.0.0`
+Ganti penggunaan `127.0.0.1` dengan **IP Tailscale Host** saat mengakses dari laptop kedua:
+* **JupyterLab:** Jalankan dengan `--ip=0.0.0.0`, lalu buka `http://<IP_TAILSCALE_HOST>:8888`.
+* **Spark Master & Worker:** Arahkan ke `spark://<IP_TAILSCALE_MASTER>:7077`. Pada notebook di laptop kedua, atur `driver_host` ke **IP Tailscale laptop kedua**.
+* **Kafka:** Atur `advertised.listeners` pada konfigurasi Kafka menjadi `<IP_TAILSCALE_HOST>:9092`.
+* **Ollama:** Jalankan server dengan `OLLAMA_HOST=0.0.0.0:11434 ollama serve`, lalu akses di `http://<IP_TAILSCALE_HOST>:11434/v1/chat/completions`.
 
 ---
 
-## 🌐 Menghubungkan Dua Laptop Beda Wi-Fi (Tailscale)
+## ❓ Troubleshooting (Solusi Error Umum)
 
-Jika kamu ingin mengakses JupyterLab, server Ollama, atau klaster Spark dari laptop lain di jaringan Wi-Fi berbeda:
-
-1. **Instal & login Tailscale** di kedua laptop dengan akun yang sama (atau gunakan fitur *Share*):
-   ```bash
-   curl -fsSL https://tailscale.com/install.sh | sh
-   sudo tailscale up
-   ```
-2. **Cek IP Tailscale** host:
-   ```bash
-   tailscale ip -4
-   ```
-3. **Izinkan firewall (Linux `ufw`):**
-   ```bash
-   sudo ufw allow in on tailscale0
-   ```
-4. **Jalankan layanan dengan bind `0.0.0.0`:**
-   - **Ollama:** `OLLAMA_HOST=0.0.0.0:11434 ollama serve`
-   - **JupyterLab:** `jupyter lab --ip=0.0.0.0 --port=8888`
-   - **Spark:** Arahkan `spark://IP_TAILSCALE_MASTER:7077` dan pastikan `driver_host` memakai IP Tailscale laptop driver.
+| Pesan Error / Gejala | Penyebab Utama | Solusi Cepat |
+| :--- | :--- | :--- |
+| `No module named pip` | `.venv` dibuat dengan `uv` atau opsi `--without-pip`. | Jalankan `python -m ensurepip --upgrade` atau gunakan `uv pip install`. |
+| `ModuleNotFoundError: No module named 'distutils'` | PySpark lama dipanggil di Python 3.12 (mis. `mapInPandas()`). | Pasang `setuptools`, gunakan Python 3.11, atau jalankan dalam mode Pandas murni. |
+| `WARN TaskSchedulerImpl` / Spark macet | Kernel notebook lain masih aktif & menghabiskan *core* worker. | Jalankan `spark.stop()` atau buka ikon **Running Terminals and Kernels** di JupyterLab lalu klik **Shut Down** pada notebook lain. |
+| Tidak bisa konek ke laptop lain lewat Tailscale | Layanan masih mengikat (*bind*) ke `127.0.0.1` atau diblokir firewall. | Ubah bind ke `0.0.0.0` dan pastikan `sudo ufw allow in on tailscale0` aktif. |
+| HTTP `401` / `403` pada Chatbot API | API key salah/kosong atau blokir `User-Agent` (Cloudflare). | Cek ulang API key; tambahkan header `"User-Agent": "Mozilla/5.0"` pada request. |
+| HTTP `400` / `404` pada Chatbot API | Nama model default sudah diganti/tidak aktif di provider. | Cek daftar model terbaru di dashboard provider dan isi variabel `MODEL`. |
 
 ---
 
-## ❓ Troubleshooting (Kendala Umum)
+## 🔒 Praktik Terbaik & Keamanan
 
-| Kendala / Error | Penyebab | Solusi |
-|---|---|---|
-| `No module named pip` | `.venv` dibuat dengan `uv` atau `--without-pip` | Jalankan `python -m ensurepip --upgrade` atau install paket memakai `uv pip install`. |
-| `ModuleNotFoundError: No module named 'distutils'` | PySpark lama dipanggil di Python 3.12 (`mapInPandas`) | Ubah `PAKAI_SPARK = "tidak"` di Sel 1, atau pasang `setuptools` / gunakan Python 3.11. |
-| `WARN TaskSchedulerImpl` / Spark macet | Kernel notebook lain masih aktif & menahan *core* worker | Jalankan `spark.stop()` atau **Shut Down Kernel** pada notebook lain melalui menu *Running Terminals and Kernels*. |
-| HTTP `401` / `403` pada API Chatbot | API key salah/kosong atau blokir `User-Agent` (Cloudflare) | Periksa kembali API key; tambahkan `"User-Agent": "Mozilla/5.0"` pada dict `headers` di Sel 11. |
-| HTTP `400` / `404` pada API Chatbot | ID model default sudah diganti/dipensiunkan | Cek ID model terbaru di dashboard provider, lalu isi ke variabel `MODEL` di Sel 11. |
+* **Jangan commit API Key atau token** ke GitHub publik. Gunakan `getpass` atau file `.env` yang sudah dimasukkan ke `.gitignore`.
+* **Selalu hentikan Spark (`spark.stop()`)** atau lakukan **Shut Down Kernel** setelah selesai menjalankan notebook agar RAM dan *core* CPU kembali bebas.
+* **Samakan versi Python dan PySpark** di semua laptop yang tergabung dalam klaster Spark untuk menghindari error serialisasi tugas.
 
 ---
 
 ## 📄 Lisensi
 
-Proyek ini dibuat untuk keperluan riset, pembelajaran, dan eksperimen analisis data multimodal. Pastikan selalu mematuhi *Terms of Service* YouTube serta tidak menyebarkan API key pribadi ke repositori publik.
+Proyek ini dikembangkan untuk keperluan pembelajaran, riset, dan eksperimen sistem Big Data. Silakan sesuaikan dan kembangkan sesuai kebutuhan lingkungan kerjamu.
