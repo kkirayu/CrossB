@@ -1,0 +1,16 @@
+# ==============================================================================
+# Dependencies Inti — Big Data Native
+# Versi PySpark dipasang terpisah dari versions.env agar sinkron dengan binary Spark.
+# ==============================================================================
+
+# Kompatibilitas Python 3.12+ (shim distutils) & utilitas env
+setuptools
+packaging
+python-dotenv
+
+# Pengolahan data & notebook
+numpy
+pandas
+pyarrow
+jupyterlab
+ipykernel

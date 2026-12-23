@@ -1,0 +1,25 @@
+[project]
+name = "bigdata-launcher"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "kkirayu", email = "kukicha72@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "customtkinter>=6.0.0",
+    "flask>=3.1.3",
+    "jupyterlab>=4.7.0",
+    "psutil>=7.2.2",
+    "pyspark==3.5.3",
+    "pyyaml>=6.0.5",
+    "requests>=2.34.2",
+]
+
+[project.scripts]
+bigdata-launcher = "bigdata_launcher:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"

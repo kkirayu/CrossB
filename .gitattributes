@@ -1,0 +1,48 @@
+# Default: normalisasi teks ke LF di repositori, checkout LF di semua OS
+* text=auto eol=lf
+
+# Skrip shell, konfigurasi, Python, notebook, dan dokumentasi -> wajib LF
+*.sh text eol=lf
+*.command text eol=lf
+*.py text eol=lf
+*.ipynb text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.toml text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.properties text eol=lf
+*.conf text eol=lf
+*.cfg text eol=lf
+*.ini text eol=lf
+*.env text eol=lf
+.env.example text eol=lf
+versions.env text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+.python-version text eol=lf
+
+# Skrip khusus Windows -> wajib CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# File biner -> jangan diubah
+*.jar binary
+*.zip binary
+*.tar binary
+*.gz binary
+*.tgz binary
+*.whl binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.parquet binary
+*.avro binary
+*.orc binary
+*.m4a binary
+*.mp4 binary
+*.wav binary
